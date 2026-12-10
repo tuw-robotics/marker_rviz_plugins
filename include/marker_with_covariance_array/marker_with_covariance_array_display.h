@@ -29,81 +29,61 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef MARKER_WITH_COVARIANCE_ARRAY_DISPLAY_H
-#define MARKER_WITH_COVARIANCE_ARRAY_DISPLAY_H
+#ifndef MARKER_RVIZ_PLUGIN__MARKER_WITH_COVARIANCE_ARRAY__MARKER_WITH_COVARIANCE_ARRAY_DISPLAY_H_
+#define MARKER_RVIZ_PLUGIN__MARKER_WITH_COVARIANCE_ARRAY__MARKER_WITH_COVARIANCE_ARRAY_DISPLAY_H_
 
-#ifndef Q_MOC_RUN
+#include <memory>
 
-#include <marker_msgs/MarkerWithCovarianceArray.h>
-#include <rviz/message_filter_display.h>
-#include <boost/circular_buffer.hpp>
+#include "marker_msgs/msg/marker_with_covariance_array.hpp"
+#include "rviz_common/message_filter_display.hpp"
 
-#endif
+namespace rviz_common
+{
+namespace properties
+{
+class BoolProperty;
+class ColorProperty;
+class FloatProperty;
+}  // namespace properties
+}  // namespace rviz_common
 
-#include <rviz/properties/enum_property.h>
+namespace marker_rviz_plugin
+{
 
-namespace Ogre {
-    class SceneNode;
-}
+class MarkerWithCovarianceArrayVisual;
 
-namespace rviz {
-    class ColorProperty;
+/// Displays position, orientation, id and covariance of the markers in a
+/// marker_msgs/MarkerWithCovarianceArray message.
+class MarkerWithCovarianceArrayDisplay
+  : public rviz_common::MessageFilterDisplay<marker_msgs::msg::MarkerWithCovarianceArray>
+{
+  Q_OBJECT
 
-    class EnumProperty;
+public:
+  MarkerWithCovarianceArrayDisplay();
 
-    class FloatProperty;
+  ~MarkerWithCovarianceArrayDisplay() override;
 
-    class IntProperty;
-}
+protected:
+  void onInitialize() override;
 
-// All the source in this plugin is in its own namespace.  This is not
-// required but is good practice.
-namespace marker_rviz_plugin {
+  void reset() override;
 
-    class MarkerWithCovarianceArrayVisual;
+  void processMessage(marker_msgs::msg::MarkerWithCovarianceArray::ConstSharedPtr msg) override;
 
-// Here we declare our new subclass of rviz::Display.  Every display
-// which can be listed in the "Displays" panel is a subclass of
-// rviz::Display.
-    class MarkerWithCovarianceArrayDisplay : public rviz::MessageFilterDisplay<marker_msgs::MarkerWithCovarianceArray> {
-    Q_OBJECT
-    public:
-        // Constructor.  pluginlib::ClassLoader creates instances by calling
-        // the default constructor, so make sure you have one.
-        MarkerWithCovarianceArrayDisplay();
+private Q_SLOTS:
+  void updateVisual();
 
-        virtual ~MarkerWithCovarianceArrayDisplay();
+private:
+  rviz_common::properties::BoolProperty * show_axes_property_;
+  rviz_common::properties::BoolProperty * show_marker_property_;
+  rviz_common::properties::BoolProperty * show_label_property_;
+  rviz_common::properties::ColorProperty * color_label_property_;
+  rviz_common::properties::FloatProperty * marker_size_property_;
 
-        // Overrides of protected virtual functions from Display.  As much
-        // as possible, when Displays are not enabled, they should not be
-        // subscribed to incoming data and should not show anything in the
-        // 3D view.  These functions are where these connections are made
-        // and broken.
-    protected:
-        virtual void onInitialize();
+  std::unique_ptr<MarkerWithCovarianceArrayVisual> visual_;
+};
 
-        // A helper to clear this display back to the initial state.
-        virtual void reset();
+}  // namespace marker_rviz_plugin
 
-        // These Qt slots get connected to signals indicating changes in the user-editable properties.
-    private Q_SLOTS:
-
-        void updateVisual();
-
-
-    private:
-        // Function to handle an incoming ROS message.
-        void processMessage(const marker_msgs::MarkerWithCovarianceArray::ConstPtr &msg);
-
-        rviz::BoolProperty *_showAxesProperty;
-        rviz::BoolProperty *_showMarkerProperty;
-        rviz::BoolProperty *_showLabelProperty;
-        rviz::FloatProperty *_markerSizeProperty;
-
-        MarkerWithCovarianceArrayVisual *_visual;
-    };
-
-} // end namespace marker_rviz_plugin
-
-#endif // MARKER_WITH_COVARIANCE_ARRAY_DISPLAY_H
-// %EndTag(FULL_SOURCE)%
+#endif  // MARKER_RVIZ_PLUGIN__MARKER_WITH_COVARIANCE_ARRAY__MARKER_WITH_COVARIANCE_ARRAY_DISPLAY_H_

@@ -29,33 +29,41 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef MARKER_RVIZ_PLUGIN_MARKER_WITH_COVARIANCE_H
-#define MARKER_RVIZ_PLUGIN_MARKER_WITH_COVARIANCE_H
+#ifndef MARKER_RVIZ_PLUGIN__OGRE_VISUALS__MARKER_WITH_COVARIANCE_H_
+#define MARKER_RVIZ_PLUGIN__OGRE_VISUALS__MARKER_WITH_COVARIANCE_H_
 
-#include <boost/array.hpp>
-#include <Ogre.h>
+#include <array>
+#include <memory>
+
 #include "ogre_visuals/marker.h"
 
-namespace marker_rviz_plugin {
+namespace rviz_rendering
+{
+class Shape;
+}  // namespace rviz_rendering
 
-    class MarkerWithCovariance : public Marker {
-    public:
+namespace marker_rviz_plugin
+{
 
-        MarkerWithCovariance(Ogre::SceneManager *scene_manager, Ogre::SceneNode *parent_node = 0, int id = -1);
+class MarkerWithCovariance : public Marker
+{
+public:
+  MarkerWithCovariance(
+    Ogre::SceneManager * scene_manager, Ogre::SceneNode * parent_node = nullptr, int id = -1);
 
-        virtual ~MarkerWithCovariance();
+  ~MarkerWithCovariance() override;
 
-        virtual void setCovarianceMatrix(boost::array<double, 36> m);
+  /// row-major 6x6 covariance: x, y, z, rotation about X, rotation about Y, rotation about Z
+  void setCovarianceMatrix(const std::array<double, 36> & m);
 
-        virtual void setScale(const Ogre::Vector3 &scale);
+  void setScale(const Ogre::Vector3 & scale) override;
 
-    protected:
-        Ogre::SceneNode *variance_pos_parent;
-        rviz::Shape *variance_pos_;
-        rviz::Shape *variance_rpy_[3];
+protected:
+  Ogre::SceneNode * variance_pos_parent_;
+  std::unique_ptr<rviz_rendering::Shape> variance_pos_;
+  std::unique_ptr<rviz_rendering::Shape> variance_rpy_[3];
+};
 
-    };
+}  // namespace marker_rviz_plugin
 
-}
-
-#endif //MARKER_RVIZ_PLUGIN_MARKER_WITH_COVARIANCE_H
+#endif  // MARKER_RVIZ_PLUGIN__OGRE_VISUALS__MARKER_WITH_COVARIANCE_H_

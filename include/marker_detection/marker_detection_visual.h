@@ -29,65 +29,59 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef MARKER_DETECTION_VISUAL_H
-#define MARKER_DETECTION_VISUAL_H
+#ifndef MARKER_RVIZ_PLUGIN__MARKER_DETECTION__MARKER_DETECTION_VISUAL_H_
+#define MARKER_RVIZ_PLUGIN__MARKER_DETECTION__MARKER_DETECTION_VISUAL_H_
 
-#include <marker_msgs/MarkerDetection.h>
+#include <memory>
+#include <vector>
+
+#include "marker_msgs/msg/marker_detection.hpp"
 #include "ogre_visuals/marker.h"
 
-namespace Ogre {
-    class Vector3;
+namespace marker_rviz_plugin
+{
 
-    class Quaternion;
-}
+class MarkerDetectionVisual
+{
+public:
+  MarkerDetectionVisual(Ogre::SceneManager * scene_manager, Ogre::SceneNode * parent_node);
 
-namespace rviz {
-    class Axes;
-}
+  virtual ~MarkerDetectionVisual();
 
-namespace marker_rviz_plugin {
+  // Configure the visual to show the data in the message.
+  void setMessage(const marker_msgs::msg::MarkerDetection & msg);
 
-    class MarkerDetectionVisual {
-    public:
-        MarkerDetectionVisual(Ogre::SceneManager *scene_manager, Ogre::SceneNode *parent_node);
+  // Remove all markers.
+  void clear();
 
-        virtual ~MarkerDetectionVisual();
+  // Set the pose of the coordinate frame the message refers to.
+  void setFramePosition(const Ogre::Vector3 & position);
 
-        // Configure the visual to show the data in the message.
-        void setMessage(const marker_msgs::MarkerDetection::ConstPtr &msg);
+  void setFrameOrientation(const Ogre::Quaternion & orientation);
 
-        // Set the pose of the coordinate frame the message refers to.
-        // These could be done inside setMessage(), but that would require
-        // calls to FrameManager and error handling inside setMessage(),
-        // which doesn't seem as clean.  This way MarkerDetectionVisual is
-        // only responsible for visualization.
-        void setFramePosition(const Ogre::Vector3 &position);
+  void setShowAxes(bool showAxes);
 
-        void setFrameOrientation(const Ogre::Quaternion &orientation);
+  void setShowMarker(bool showMarker);
 
-        void setShowAxes(bool showAxes);
+  void setShowLabel(bool showLabel);
 
-        void setShowMarker(bool showMarker);
+  void setScale(float scale);
 
-        void setShowLabel(bool showLabel);
+  void setColorLabel(const Ogre::ColourValue & color);
 
-        void setScale(float scale);
-    
-	void setColorLabel(Ogre::ColourValue color);
+private:
+  std::vector<std::unique_ptr<Marker>> markers_;
 
-    private:
-        std::vector<boost::shared_ptr<Marker> > _markers;
+  Ogre::SceneNode * frame_node_;
+  Ogre::SceneManager * scene_manager_;
 
-        Ogre::SceneNode *frame_node_;
-        Ogre::SceneManager *scene_manager_;
+  bool show_axes_;
+  bool show_marker_;
+  bool show_label_;
+  Ogre::ColourValue color_label_;
+  float scale_;
+};
 
-        bool _showAxes;
-        bool _showMarker;
-        bool _showLabel;
-	Ogre::ColourValue _colorLabel;
-        float _scale;
-    };
+}  // namespace marker_rviz_plugin
 
-} // end namespace marker_rviz_plugin
-
-#endif // MARKER_DETECTION_VISUAL_H
+#endif  // MARKER_RVIZ_PLUGIN__MARKER_DETECTION__MARKER_DETECTION_VISUAL_H_

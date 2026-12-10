@@ -29,63 +29,59 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef MARKER_WITH_COVARIANCE_VISUAL_H
-#define MARKER_WITH_COVARIANCE_VISUAL_H
+#ifndef MARKER_RVIZ_PLUGIN__MARKER_WITH_COVARIANCE__MARKER_WITH_COVARIANCE_VISUAL_H_
+#define MARKER_RVIZ_PLUGIN__MARKER_WITH_COVARIANCE__MARKER_WITH_COVARIANCE_VISUAL_H_
 
-#include <marker_msgs/MarkerWithCovarianceStamped.h>
-#include "ogre_visuals/marker.h"
+#include <memory>
+#include <vector>
+
+#include "marker_msgs/msg/marker_with_covariance_stamped.hpp"
 #include "ogre_visuals/marker_with_covariance.h"
 
-namespace Ogre {
-    class Vector3;
+namespace marker_rviz_plugin
+{
 
-    class Quaternion;
-}
+class MarkerWithCovarianceVisual
+{
+public:
+  MarkerWithCovarianceVisual(Ogre::SceneManager * scene_manager, Ogre::SceneNode * parent_node);
 
-namespace rviz {
-    class Axes;
-}
+  virtual ~MarkerWithCovarianceVisual();
 
-namespace marker_rviz_plugin {
+  // Configure the visual to show the data in the message.
+  void setMessage(const marker_msgs::msg::MarkerWithCovarianceStamped & msg);
 
-    class MarkerWithCovarianceVisual {
-    public:
-        MarkerWithCovarianceVisual(Ogre::SceneManager *scene_manager, Ogre::SceneNode *parent_node);
+  // Remove all markers.
+  void clear();
 
-        virtual ~MarkerWithCovarianceVisual();
+  // Set the pose of the coordinate frame the message refers to.
+  void setFramePosition(const Ogre::Vector3 & position);
 
-        // Configure the visual to show the data in the message.
-        void setMessage(const marker_msgs::MarkerWithCovarianceStamped::ConstPtr &msg);
+  void setFrameOrientation(const Ogre::Quaternion & orientation);
 
-        // Set the pose of the coordinate frame the message refers to.
-        // These could be done inside setMessage(), but that would require
-        // calls to FrameManager and error handling inside setMessage(),
-        // which doesn't seem as clean.  This way MarkerDetectionVisual is
-        // only responsible for visualization.
-        void setFramePosition(const Ogre::Vector3 &position);
+  void setShowAxes(bool showAxes);
 
-        void setFrameOrientation(const Ogre::Quaternion &orientation);
+  void setShowMarker(bool showMarker);
 
-        void setShowAxes(bool showAxes);
+  void setShowLabel(bool showLabel);
 
-        void setShowMarker(bool showMarker);
+  void setScale(float scale);
 
-        void setShowLabel(bool showLabel);
+  void setColorLabel(const Ogre::ColourValue & color);
 
-        void setScale(float scale);
+private:
+  std::vector<std::unique_ptr<MarkerWithCovariance>> markers_;
 
-    private:
-        boost::shared_ptr<Marker> _marker;
+  Ogre::SceneNode * frame_node_;
+  Ogre::SceneManager * scene_manager_;
 
-        Ogre::SceneNode *frame_node_;
-        Ogre::SceneManager *scene_manager_;
+  bool show_axes_;
+  bool show_marker_;
+  bool show_label_;
+  Ogre::ColourValue color_label_;
+  float scale_;
+};
 
-        bool _showAxes;
-        bool _showMarker;
-        bool _showLabel;
-        float _scale;
-    };
+}  // namespace marker_rviz_plugin
 
-} // end namespace marker_rviz_plugin
-
-#endif // MARKER_WITH_COVARIANCE_VISUAL_H
+#endif  // MARKER_RVIZ_PLUGIN__MARKER_WITH_COVARIANCE__MARKER_WITH_COVARIANCE_VISUAL_H_

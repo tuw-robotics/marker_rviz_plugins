@@ -29,101 +29,114 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include <ros/ros.h>
-
-#include <OGRE/OgreVector3.h>
-#include <OGRE/OgreMatrix3.h>
-#include <OGRE/OgreSceneNode.h>
-#include <OGRE/OgreSceneManager.h>
-
 #include "marker_with_covariance_array/marker_with_covariance_array_visual.h"
 
-namespace marker_rviz_plugin {
+#include <OgreSceneManager.h>
+#include <OgreSceneNode.h>
 
-    MarkerWithCovarianceArrayVisual::MarkerWithCovarianceArrayVisual(Ogre::SceneManager *scene_manager, Ogre::SceneNode *parent_node) {
-        scene_manager_ = scene_manager;
-        frame_node_ = parent_node->createChildSceneNode();
+namespace marker_rviz_plugin
+{
 
-        _showAxes = true;
-        _showMarker = true;
-        _showLabel = true;
-        _scale = 1;
+MarkerWithCovarianceArrayVisual::MarkerWithCovarianceArrayVisual(
+  Ogre::SceneManager * scene_manager, Ogre::SceneNode * parent_node)
+: frame_node_(parent_node->createChildSceneNode()),
+  scene_manager_(scene_manager),
+  show_axes_(true),
+  show_marker_(true),
+  show_label_(true),
+  color_label_(170.0f / 255.0f, 170.0f / 255.0f, 170.0f / 255.0f),
+  scale_(1.0f)
+{
+}
+
+MarkerWithCovarianceArrayVisual::~MarkerWithCovarianceArrayVisual()
+{
+  // The markers own child nodes of frame_node_, so destroy them first
+  markers_.clear();
+  scene_manager_->destroySceneNode(frame_node_);
+}
+
+void MarkerWithCovarianceArrayVisual::setMessage(const marker_msgs::msg::MarkerWithCovarianceArray & msg)
+{
+  markers_.clear();
+  markers_.reserve(msg.markers.size());
+
+  for (const auto & marker_cov : msg.markers) {
+    const auto & marker = marker_cov.marker;
+    const auto & p = marker.pose.position;
+    const auto & q = marker.pose.orientation;
+
+    int id = -1;
+    if (!marker.ids.empty()) {
+      id = marker.ids[0];
     }
 
-    MarkerWithCovarianceArrayVisual::~MarkerWithCovarianceArrayVisual() {
-        // Destroy the frame node since we don't need it anymore.
-        scene_manager_->destroySceneNode(frame_node_);
-    }
+    auto m = std::make_unique<MarkerWithCovariance>(scene_manager_, frame_node_, id);
+    m->setPosition(Ogre::Vector3(p.x, p.y, p.z));
+    m->setOrientation(Ogre::Quaternion(q.w, q.x, q.y, q.z));
+    m->setShowMarker(show_marker_);
+    m->setShowAxes(show_axes_);
+    m->setShowLabel(show_label_);
+    m->setColorLabel(color_label_);
+    m->setScale(Ogre::Vector3(scale_, scale_, scale_));
+    m->setCovarianceMatrix(marker_cov.covariance);
+    markers_.push_back(std::move(m));
+  }
+}
 
-    void MarkerWithCovarianceArrayVisual::setMessage(const marker_msgs::MarkerWithCovarianceArray::ConstPtr &msg) {
-        _markers.resize(msg->markers.size());
+void MarkerWithCovarianceArrayVisual::clear()
+{
+  markers_.clear();
+}
 
-        for (size_t i = 0; i < msg->markers.size(); i++) {
-            marker_msgs::MarkerWithCovariance marker_cov = msg->markers[i];
-            marker_msgs::Marker marker = marker_cov.marker;
+void MarkerWithCovarianceArrayVisual::setFramePosition(const Ogre::Vector3 & position)
+{
+  frame_node_->setPosition(position);
+}
 
-            double p_x = marker.pose.position.x;
-            double p_y = marker.pose.position.y;
-            double p_z = marker.pose.position.z;
-            double o_x = marker.pose.orientation.x;
-            double o_y = marker.pose.orientation.y;
-            double o_z = marker.pose.orientation.z;
-            double o_w = marker.pose.orientation.w;
+void MarkerWithCovarianceArrayVisual::setFrameOrientation(const Ogre::Quaternion & orientation)
+{
+  frame_node_->setOrientation(orientation);
+}
 
-            int id = -1;
-            if (marker.ids.size() > 0)
-                id = marker.ids[0];
+void MarkerWithCovarianceArrayVisual::setShowAxes(bool showAxes)
+{
+  show_axes_ = showAxes;
+  for (auto & m : markers_) {
+    m->setShowAxes(show_axes_);
+  }
+}
 
-            MarkerWithCovariance *m = new MarkerWithCovariance(scene_manager_, frame_node_, id);
-            m->setPosition(Ogre::Vector3(p_x, p_y, p_z));
-            m->setOrientation(Ogre::Quaternion(o_w, o_x, o_y, o_z));
-            m->setShowMarker(_showMarker);
-            m->setShowAxes(_showAxes);
-            m->setShowLabel(_showLabel);
-            m->setScale(Ogre::Vector3(_scale, _scale, _scale));
-            m->setCovarianceMatrix(msg->markers[i].covariance);
-            _markers[i].reset(m);
-        }
-    }
+void MarkerWithCovarianceArrayVisual::setShowMarker(bool showMarker)
+{
+  show_marker_ = showMarker;
+  for (auto & m : markers_) {
+    m->setShowMarker(show_marker_);
+  }
+}
 
-    void MarkerWithCovarianceArrayVisual::setFramePosition(const Ogre::Vector3 &position) {
-        frame_node_->setPosition(position);
-    }
+void MarkerWithCovarianceArrayVisual::setShowLabel(bool showLabel)
+{
+  show_label_ = showLabel;
+  for (auto & m : markers_) {
+    m->setShowLabel(show_label_);
+  }
+}
 
-    void MarkerWithCovarianceArrayVisual::setFrameOrientation(const Ogre::Quaternion &orientation) {
-        frame_node_->setOrientation(orientation);
-    }
+void MarkerWithCovarianceArrayVisual::setColorLabel(const Ogre::ColourValue & color)
+{
+  color_label_ = color;
+  for (auto & m : markers_) {
+    m->setColorLabel(color_label_);
+  }
+}
 
-    void MarkerWithCovarianceArrayVisual::setShowAxes(bool showAxes) {
-        for (size_t i = 0; i < _markers.size(); i++) {
-            _markers[i]->setShowAxes(showAxes);
-        }
+void MarkerWithCovarianceArrayVisual::setScale(float scale)
+{
+  scale_ = scale;
+  for (auto & m : markers_) {
+    m->setScale(Ogre::Vector3(scale_, scale_, scale_));
+  }
+}
 
-        _showAxes = showAxes;
-    }
-
-    void MarkerWithCovarianceArrayVisual::setShowMarker(bool showMarker) {
-        for (size_t i = 0; i < _markers.size(); i++) {
-            _markers[i]->setShowMarker(showMarker);
-        }
-
-        _showMarker = showMarker;
-    }
-
-    void MarkerWithCovarianceArrayVisual::setShowLabel(bool showLabel) {
-        for (size_t i = 0; i < _markers.size(); i++) {
-            _markers[i]->setShowLabel(showLabel);
-        }
-
-        _showLabel = showLabel;
-    }
-
-    void MarkerWithCovarianceArrayVisual::setScale(float scale) {
-        for (size_t i = 0; i < _markers.size(); i++) {
-            _markers[i]->setScale(Ogre::Vector3(scale, scale, scale));
-        }
-
-        _scale = scale;
-    }
-
-} // end namespace marker_rviz_plugin
+}  // namespace marker_rviz_plugin

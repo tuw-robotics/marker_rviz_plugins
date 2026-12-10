@@ -29,74 +29,78 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef MARKER_RVIZ_PLUGIN_MARKER_H
-#define MARKER_RVIZ_PLUGIN_MARKER_H
+#ifndef MARKER_RVIZ_PLUGIN__OGRE_VISUALS__MARKER_H_
+#define MARKER_RVIZ_PLUGIN__OGRE_VISUALS__MARKER_H_
 
-#include <string>
-#include "rviz/ogre_helpers/object.h"
-#include "rviz/ogre_helpers/axes.h"
-#include "rviz/ogre_helpers/movable_text.h"
+#include <memory>
 
-namespace Ogre {
-    class SceneManager;
+#include <OgreColourValue.h>
+#include <OgreQuaternion.h>
+#include <OgreVector.h>
 
-    class SceneNode;
+#include "rviz_rendering/objects/object.hpp"
 
-    class Entity;
-}
+namespace Ogre
+{
+class SceneManager;
+class SceneNode;
+class Entity;
+class Any;
+}  // namespace Ogre
 
-namespace marker_rviz_plugin {
+namespace rviz_rendering
+{
+class Axes;
+class MovableText;
+}  // namespace rviz_rendering
 
-    class MarkerResources {
-    public:
-        MarkerResources();
+namespace marker_rviz_plugin
+{
 
-        ~MarkerResources();
-    };
+class Marker : public rviz_rendering::Object
+{
+public:
+  /// Registers the plugin's media folder with Ogre and creates the mesh and material of the
+  /// marker image. Call it once Ogre is running, e.g. in Display::onInitialize().
+  /// Further calls do nothing.
+  static void loadResources();
 
-    class Marker : public rviz::Object {
-    public:
+  Marker(Ogre::SceneManager * scene_manager, Ogre::SceneNode * parent_node = nullptr, int id = -1);
 
-        Marker(Ogre::SceneManager *scene_manager, Ogre::SceneNode *parent_node = 0, int id = -1);
+  ~Marker() override;
 
-        virtual ~Marker();
+  void setShowAxes(bool showAxes);
 
-        void setShowAxes(bool showAxes);
+  void setShowMarker(bool showMarker);
 
-        void setShowMarker(bool showMarker);
+  void setShowLabel(bool showLabel);
 
-        void setShowLabel(bool showLabel);
-	
-        void setColorLabel(Ogre::ColourValue color);
+  void setColorLabel(const Ogre::ColourValue & color);
 
-        virtual void setColor(float r, float g, float b, float a);
+  void setColor(float r, float g, float b, float a) override;
 
-        virtual void setOrientation(const Ogre::Quaternion &orientation);
+  void setOrientation(const Ogre::Quaternion & orientation) override;
 
-        virtual void setPosition(const Ogre::Vector3 &position);
+  void setPosition(const Ogre::Vector3 & position) override;
 
-        virtual void setScale(const Ogre::Vector3 &scale);
+  void setScale(const Ogre::Vector3 & scale) override;
 
-        virtual const Ogre::Vector3 &getPosition();
+  const Ogre::Vector3 & getPosition() override;
 
-        virtual const Ogre::Quaternion &getOrientation();
+  const Ogre::Quaternion & getOrientation() override;
 
-        void setUserData(const Ogre::Any &data);
+  void setUserData(const Ogre::Any & data) override;
 
-    protected:
-        static MarkerResources static_resources_; // load static resources once for this class
+protected:
+  Ogre::SceneNode * scene_node_;
+  Ogre::SceneNode * marker_node_;
 
-        Ogre::SceneNode *scene_node_;
-        Ogre::SceneNode *markerNode_;
+  Ogre::Entity * marker_entity_;
+  std::unique_ptr<rviz_rendering::Axes> axes_;
+  std::unique_ptr<rviz_rendering::MovableText> text_;
+  Ogre::SceneNode * text_node_;
+};
 
-        Ogre::Entity *markerEntity_;
-        rviz::Axes *axes_;
-        rviz::MovableText *text_;
-        Ogre::SceneNode *text_node_;
+}  // namespace marker_rviz_plugin
 
-    };
-
-}
-
-
-#endif //MARKER_RVIZ_PLUGIN_MARKER_H
+#endif  // MARKER_RVIZ_PLUGIN__OGRE_VISUALS__MARKER_H_

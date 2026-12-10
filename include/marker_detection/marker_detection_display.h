@@ -29,82 +29,60 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef MARKER_DETECTION_DISPLAY_H
-#define MARKER_DETECTION_DISPLAY_H
+#ifndef MARKER_RVIZ_PLUGIN__MARKER_DETECTION__MARKER_DETECTION_DISPLAY_H_
+#define MARKER_RVIZ_PLUGIN__MARKER_DETECTION__MARKER_DETECTION_DISPLAY_H_
 
-#ifndef Q_MOC_RUN
+#include <memory>
 
-#include <marker_msgs/MarkerDetection.h>
-#include <rviz/message_filter_display.h>
-#include <boost/circular_buffer.hpp>
+#include "marker_msgs/msg/marker_detection.hpp"
+#include "rviz_common/message_filter_display.hpp"
 
-#endif
+namespace rviz_common
+{
+namespace properties
+{
+class BoolProperty;
+class ColorProperty;
+class FloatProperty;
+}  // namespace properties
+}  // namespace rviz_common
 
-#include <rviz/properties/enum_property.h>
+namespace marker_rviz_plugin
+{
 
-namespace Ogre {
-    class SceneNode;
-}
+class MarkerDetectionVisual;
 
-namespace rviz {
-    class ColorProperty;
+/// Displays position, orientation and id of the markers in a marker_msgs/MarkerDetection message.
+class MarkerDetectionDisplay
+  : public rviz_common::MessageFilterDisplay<marker_msgs::msg::MarkerDetection>
+{
+  Q_OBJECT
 
-    class EnumProperty;
+public:
+  MarkerDetectionDisplay();
 
-    class FloatProperty;
+  ~MarkerDetectionDisplay() override;
 
-    class IntProperty;
-}
+protected:
+  void onInitialize() override;
 
-// All the source in this plugin is in its own namespace.  This is not
-// required but is good practice.
-namespace marker_rviz_plugin {
+  void reset() override;
 
-    class MarkerDetectionVisual;
+  void processMessage(marker_msgs::msg::MarkerDetection::ConstSharedPtr msg) override;
 
-// Here we declare our new subclass of rviz::Display.  Every display
-// which can be listed in the "Displays" panel is a subclass of
-// rviz::Display.
-    class MarkerDetectionDisplay : public rviz::MessageFilterDisplay<marker_msgs::MarkerDetection> {
-    Q_OBJECT
-    public:
-        // Constructor.  pluginlib::ClassLoader creates instances by calling
-        // the default constructor, so make sure you have one.
-        MarkerDetectionDisplay();
+private Q_SLOTS:
+  void updateVisual();
 
-        virtual ~MarkerDetectionDisplay();
+private:
+  rviz_common::properties::BoolProperty * show_axes_property_;
+  rviz_common::properties::BoolProperty * show_marker_property_;
+  rviz_common::properties::BoolProperty * show_label_property_;
+  rviz_common::properties::ColorProperty * color_label_property_;
+  rviz_common::properties::FloatProperty * marker_size_property_;
 
-        // Overrides of protected virtual functions from Display.  As much
-        // as possible, when Displays are not enabled, they should not be
-        // subscribed to incoming data and should not show anything in the
-        // 3D view.  These functions are where these connections are made
-        // and broken.
-    protected:
-        virtual void onInitialize();
+  std::unique_ptr<MarkerDetectionVisual> visual_;
+};
 
-        // A helper to clear this display back to the initial state.
-        virtual void reset();
+}  // namespace marker_rviz_plugin
 
-        // These Qt slots get connected to signals indicating changes in the user-editable properties.
-    private Q_SLOTS:
-
-        void updateVisual();
-
-
-    private:
-        // Function to handle an incoming ROS message.
-        void processMessage(const marker_msgs::MarkerDetection::ConstPtr &msg);
-
-        rviz::BoolProperty *_showAxesProperty;
-        rviz::BoolProperty *_showMarkerProperty;
-        rviz::BoolProperty *_showLabelProperty;
-	rviz::ColorProperty* _colourLabelProperty;
-        rviz::FloatProperty *_markerSizeProperty;
-
-        MarkerDetectionVisual *_visual;
-    };
-
-} // end namespace marker_rviz_plugin
-
-#endif // MARKER_DETECTION_DISPLAY_H
-// %EndTag(FULL_SOURCE)%
+#endif  // MARKER_RVIZ_PLUGIN__MARKER_DETECTION__MARKER_DETECTION_DISPLAY_H_

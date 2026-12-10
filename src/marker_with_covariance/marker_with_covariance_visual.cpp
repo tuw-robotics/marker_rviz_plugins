@@ -29,85 +29,114 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include <OGRE/OgreVector3.h>
-#include <OGRE/OgreSceneNode.h>
-#include <OGRE/OgreSceneManager.h>
-#include <OGRE/OgreEntity.h>
-
-#include "rviz/ogre_helpers/axes.h"
-
 #include "marker_with_covariance/marker_with_covariance_visual.h"
 
-namespace marker_rviz_plugin {
+#include <OgreSceneManager.h>
+#include <OgreSceneNode.h>
 
-    MarkerWithCovarianceVisual::MarkerWithCovarianceVisual(Ogre::SceneManager *scene_manager, Ogre::SceneNode *parent_node) {
-        scene_manager_ = scene_manager;
-        frame_node_ = parent_node->createChildSceneNode();
+namespace marker_rviz_plugin
+{
 
-        _showAxes = true;
-        _showMarker = true;
-        _showLabel = true;
-        _scale = 1;
-    }
-
-    MarkerWithCovarianceVisual::~MarkerWithCovarianceVisual() {
-        // Destroy the frame node since we don't need it anymore.
-        scene_manager_->destroySceneNode(frame_node_);
-    }
-
-    void MarkerWithCovarianceVisual::setMessage(const marker_msgs::MarkerWithCovarianceStamped::ConstPtr &msg) {
-        marker_msgs::MarkerWithCovariance marker_cov = msg->marker;
-        marker_msgs::Marker marker = marker_cov.marker;
-
-        double p_x = marker.pose.position.x;
-        double p_y = marker.pose.position.y;
-        double p_z = marker.pose.position.z;
-        double o_x = marker.pose.orientation.x;
-        double o_y = marker.pose.orientation.y;
-        double o_z = marker.pose.orientation.z;
-        double o_w = marker.pose.orientation.w;
-
-        int id = -1;
-        if (marker.ids.size() > 0)
-            id = marker.ids[0];
-
-        MarkerWithCovariance *m = new MarkerWithCovariance(scene_manager_, frame_node_, id);
-        m->setPosition(Ogre::Vector3(p_x, p_y, p_z));
-        m->setOrientation(Ogre::Quaternion(o_w, o_x, o_y, o_z));
-        m->setShowMarker(_showMarker);
-        m->setShowAxes(_showAxes);
-        m->setShowLabel(_showLabel);
-        m->setScale(Ogre::Vector3(_scale, _scale, _scale));
-        m->setCovarianceMatrix(msg->marker.covariance);
-        _marker.reset(m);
-    }
-
-    void MarkerWithCovarianceVisual::setFramePosition(const Ogre::Vector3 &position) {
-        frame_node_->setPosition(position);
-    }
-
-    void MarkerWithCovarianceVisual::setFrameOrientation(const Ogre::Quaternion &orientation) {
-        frame_node_->setOrientation(orientation);
-    }
-
-    void MarkerWithCovarianceVisual::setShowAxes(bool showAxes) {
-        _marker->setShowAxes(showAxes);
-        _showAxes = showAxes;
-    }
-
-    void MarkerWithCovarianceVisual::setShowMarker(bool showMarker) {
-        _marker->setShowMarker(showMarker);
-        _showMarker = showMarker;
-    }
-
-    void MarkerWithCovarianceVisual::setShowLabel(bool showLabel) {
-        _marker->setShowLabel(showLabel);
-        _showLabel = showLabel;
-    }
-
-    void MarkerWithCovarianceVisual::setScale(float scale) {
-        _marker->setScale(Ogre::Vector3(scale, scale, scale));
-        _scale = scale;
-    }
-
+MarkerWithCovarianceVisual::MarkerWithCovarianceVisual(
+  Ogre::SceneManager * scene_manager, Ogre::SceneNode * parent_node)
+: frame_node_(parent_node->createChildSceneNode()),
+  scene_manager_(scene_manager),
+  show_axes_(true),
+  show_marker_(true),
+  show_label_(true),
+  color_label_(170.0f / 255.0f, 170.0f / 255.0f, 170.0f / 255.0f),
+  scale_(1.0f)
+{
 }
+
+MarkerWithCovarianceVisual::~MarkerWithCovarianceVisual()
+{
+  // The markers own child nodes of frame_node_, so destroy them first
+  markers_.clear();
+  scene_manager_->destroySceneNode(frame_node_);
+}
+
+void MarkerWithCovarianceVisual::setMessage(const marker_msgs::msg::MarkerWithCovarianceStamped & msg)
+{
+  markers_.clear();
+
+  {
+    const auto & marker_cov = msg.marker;
+    const auto & marker = marker_cov.marker;
+    const auto & p = marker.pose.position;
+    const auto & q = marker.pose.orientation;
+
+    int id = -1;
+    if (!marker.ids.empty()) {
+      id = marker.ids[0];
+    }
+
+    auto m = std::make_unique<MarkerWithCovariance>(scene_manager_, frame_node_, id);
+    m->setPosition(Ogre::Vector3(p.x, p.y, p.z));
+    m->setOrientation(Ogre::Quaternion(q.w, q.x, q.y, q.z));
+    m->setShowMarker(show_marker_);
+    m->setShowAxes(show_axes_);
+    m->setShowLabel(show_label_);
+    m->setColorLabel(color_label_);
+    m->setScale(Ogre::Vector3(scale_, scale_, scale_));
+    m->setCovarianceMatrix(marker_cov.covariance);
+    markers_.push_back(std::move(m));
+  }
+}
+
+void MarkerWithCovarianceVisual::clear()
+{
+  markers_.clear();
+}
+
+void MarkerWithCovarianceVisual::setFramePosition(const Ogre::Vector3 & position)
+{
+  frame_node_->setPosition(position);
+}
+
+void MarkerWithCovarianceVisual::setFrameOrientation(const Ogre::Quaternion & orientation)
+{
+  frame_node_->setOrientation(orientation);
+}
+
+void MarkerWithCovarianceVisual::setShowAxes(bool showAxes)
+{
+  show_axes_ = showAxes;
+  for (auto & m : markers_) {
+    m->setShowAxes(show_axes_);
+  }
+}
+
+void MarkerWithCovarianceVisual::setShowMarker(bool showMarker)
+{
+  show_marker_ = showMarker;
+  for (auto & m : markers_) {
+    m->setShowMarker(show_marker_);
+  }
+}
+
+void MarkerWithCovarianceVisual::setShowLabel(bool showLabel)
+{
+  show_label_ = showLabel;
+  for (auto & m : markers_) {
+    m->setShowLabel(show_label_);
+  }
+}
+
+void MarkerWithCovarianceVisual::setColorLabel(const Ogre::ColourValue & color)
+{
+  color_label_ = color;
+  for (auto & m : markers_) {
+    m->setColorLabel(color_label_);
+  }
+}
+
+void MarkerWithCovarianceVisual::setScale(float scale)
+{
+  scale_ = scale;
+  for (auto & m : markers_) {
+    m->setScale(Ogre::Vector3(scale_, scale_, scale_));
+  }
+}
+
+}  // namespace marker_rviz_plugin

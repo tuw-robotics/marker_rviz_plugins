@@ -29,94 +29,84 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include <OGRE/OgreManualObject.h>
-#include <OGRE/OgreEntity.h>
-#include <OGRE/OgreMeshManager.h>
-#include <OGRE/OgreSceneNode.h>
-#include <OGRE/OgreSceneManager.h>
-
-#include <ros/package.h>
-
-#include <tf/transform_listener.h>
-
-#include <rviz/visualization_manager.h>
-#include <rviz/properties/color_property.h>
-#include <rviz/properties/float_property.h>
-#include <rviz/properties/int_property.h>
-#include <rviz/properties/bool_property.h>
-#include <rviz/frame_manager.h>
-#include "rviz/ogre_helpers/axes.h"
-
 #include "marker_with_covariance_array/marker_with_covariance_array_display.h"
+
+#include "rviz_common/display_context.hpp"
+#include "rviz_common/frame_manager_iface.hpp"
+#include "rviz_common/properties/bool_property.hpp"
+#include "rviz_common/properties/color_property.hpp"
+#include "rviz_common/properties/float_property.hpp"
+
 #include "marker_with_covariance_array/marker_with_covariance_array_visual.h"
 
-namespace marker_rviz_plugin {
+namespace marker_rviz_plugin
+{
 
-    MarkerWithCovarianceArrayDisplay::MarkerWithCovarianceArrayDisplay() {
+MarkerWithCovarianceArrayDisplay::MarkerWithCovarianceArrayDisplay()
+{
+  show_axes_property_ = new rviz_common::properties::BoolProperty(
+    "Show Axes", true, "Show or hide axes.", this, SLOT(updateVisual()));
+  show_marker_property_ = new rviz_common::properties::BoolProperty(
+    "Show Marker", false, "Show or hide marker image.", this, SLOT(updateVisual()));
+  show_label_property_ = new rviz_common::properties::BoolProperty(
+    "Show Label", true, "Show or hide marker label.", this, SLOT(updateVisual()));
+  color_label_property_ = new rviz_common::properties::ColorProperty(
+    "Color Label", QColor(170, 170, 170), "Color id label", this, SLOT(updateVisual()));
+  marker_size_property_ = new rviz_common::properties::FloatProperty(
+    "Marker Size", 0.3f, "Size of the marker image.", this, SLOT(updateVisual()));
+  marker_size_property_->setMin(0);
+}
 
-        _showAxesProperty = new rviz::BoolProperty("Show Axes", true, "Show or hide axes.", this, SLOT (updateVisual()));
-        _showMarkerProperty = new rviz::BoolProperty("Show Marker", false, "Show or hide marker image.", this, SLOT (updateVisual()));
-        _showLabelProperty = new rviz::BoolProperty("Show Label", true, "Show or hide marker label.", this, SLOT (updateVisual()));
+MarkerWithCovarianceArrayDisplay::~MarkerWithCovarianceArrayDisplay() = default;
 
-        _markerSizeProperty = new rviz::FloatProperty("Marker Size", 0.3, "Size of the marker image.", this, SLOT (updateVisual()));
-        _markerSizeProperty->setMin(0);
+void MarkerWithCovarianceArrayDisplay::onInitialize()
+{
+  MFDClass::onInitialize();
+  visual_ = std::make_unique<MarkerWithCovarianceArrayVisual>(scene_manager_, scene_node_);
+  updateVisual();
+}
 
-        // Add the plugin media folder to the Ogre ResourceGroup so it is possible to access plugin textures later on
-        std::string rviz_path = ros::package::getPath(ROS_PACKAGE_NAME);
-        Ogre::ResourceGroupManager::getSingleton().addResourceLocation(rviz_path + "/media", "FileSystem", ROS_PACKAGE_NAME);
-        Ogre::ResourceGroupManager::getSingleton().initialiseResourceGroup(ROS_PACKAGE_NAME);
+void MarkerWithCovarianceArrayDisplay::reset()
+{
+  MFDClass::reset();
+  if (visual_) {
+    visual_->clear();
+  }
+}
 
-    }
+void MarkerWithCovarianceArrayDisplay::updateVisual()
+{
+  if (!visual_) {
+    return;
+  }
+  visual_->setShowAxes(show_axes_property_->getBool());
+  visual_->setShowMarker(show_marker_property_->getBool());
+  visual_->setShowLabel(show_label_property_->getBool());
+  visual_->setColorLabel(color_label_property_->getOgreColor());
+  visual_->setScale(marker_size_property_->getFloat());
+  context_->queueRender();
+}
 
-    void MarkerWithCovarianceArrayDisplay::onInitialize() {
-        MFDClass::onInitialize();
+void MarkerWithCovarianceArrayDisplay::processMessage(
+  marker_msgs::msg::MarkerWithCovarianceArray::ConstSharedPtr msg)
+{
+  // Pose of the message frame relative to the fixed frame
+  Ogre::Quaternion orientation;
+  Ogre::Vector3 position;
+  if (!context_->getFrameManager()->getTransform(msg->header, position, orientation)) {
+    setMissingTransformToFixedFrame(msg->header.frame_id);
+    return;
+  }
+  setTransformOk();
 
-        _visual = new MarkerWithCovarianceArrayVisual(context_->getSceneManager(), scene_node_);
-    }
+  visual_->setMessage(*msg);
+  visual_->setFramePosition(position);
+  visual_->setFrameOrientation(orientation);
 
-    MarkerWithCovarianceArrayDisplay::~MarkerWithCovarianceArrayDisplay() {
-    }
+  context_->queueRender();
+}
 
-// Clear the ogre_visuals by deleting their objects.
-    void MarkerWithCovarianceArrayDisplay::reset() {
-        MFDClass::reset();
-    }
+}  // namespace marker_rviz_plugin
 
-    void MarkerWithCovarianceArrayDisplay::updateVisual() {
-        _visual->setShowAxes(_showAxesProperty->getBool());
-        _visual->setShowMarker(_showMarkerProperty->getBool());
-        _visual->setShowLabel(_showLabelProperty->getBool());
-        _visual->setScale(_markerSizeProperty->getFloat());
-    }
-
-// This is our callback to handle an incoming message.
-    void MarkerWithCovarianceArrayDisplay::processMessage(const marker_msgs::MarkerWithCovarianceArray::ConstPtr &msg) {
-
-        // Here we call the rviz::FrameManager to get the transform from the
-        // fixed frame to the frame in the header of this Imu message.  If
-        // it fails, we can't do anything else so we return.
-        Ogre::Quaternion orientation;
-        Ogre::Vector3 position;
-        if (!context_->getFrameManager()->getTransform(msg->header.frame_id, msg->header.stamp, position, orientation)) {
-            ROS_DEBUG ("Error transforming from frame '%s' to frame '%s'", msg->header.frame_id.c_str(), qPrintable(fixed_frame_));
-            return;
-        }
-
-        // Now set or update the contents of the chosen visual.
-        _visual->setMessage(msg);
-        _visual->setFramePosition(position);
-        _visual->setFrameOrientation(orientation);
-        _visual->setShowAxes(_showAxesProperty->getBool());
-        _visual->setShowMarker(_showMarkerProperty->getBool());
-        _visual->setShowLabel(_showLabelProperty->getBool());
-        _visual->setScale(_markerSizeProperty->getFloat());
-
-        context_->queueRender();
-    }
-
-} // end namespace marker_rviz_plugin
-
-// Tell pluginlib about this class.  It is important to do this in
-// global scope, outside our package's namespace.
-#include <pluginlib/class_list_macros.h>
-PLUGINLIB_EXPORT_CLASS ( marker_rviz_plugin::MarkerWithCovarianceArrayDisplay,rviz::Display )
+#include <pluginlib/class_list_macros.hpp>  // NOLINT
+PLUGINLIB_EXPORT_CLASS(marker_rviz_plugin::MarkerWithCovarianceArrayDisplay, rviz_common::Display)
